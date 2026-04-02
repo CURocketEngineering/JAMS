@@ -1,16 +1,90 @@
-#include <Arduino.h> 
+#include <Arduino.h>
+#include "mpu_9250_setup.h"
 
-#define DEBUG_LED PA9 
+/**
+ * @file main.cpp
+ * @brief Main execution file for MPU9250 sensor readout.
+ * 
+ * Provides verbose logging and continuous readout of the 
+ * Accelerometer, Gyroscope, and Magnetometer axes.
+ * 
+ * Usage:
+ * To build and flash this program onto the Nucleo-L412KB board, run:
+ *   pio run -e nucleo_l412kb --target upload
+ * 
+ * To view the serial output, use:
+ *   pio device monitor -b 115200
+ * 
+ * (Note: The program doesn't accept runtime CLI arguments, but you can 
+ * connect via serial monitor to view the XYZ axis information.)
+ */
 
-void setup()
-{
+Adafruit_MPU9250 mpu;
 
-    pinMode(PA9, OUTPUT)
+// Declare pointers for specific sensor event interfaces
+Adafruit_Sensor *accelerometer = nullptr;
+Adafruit_Sensor *gyroscope = nullptr;
+Adafruit_Sensor *magnetometer = nullptr;
 
+void setup() {
+    // Initialize serial communication
+    Serial.begin(115200);
+    while (!Serial) delay(10); // Wait for Serial to become available
+
+    Serial.println("[LOG] System Boot. Initializing...");
+
+    // Setup the MPU9250. This function will return true on successful I2C init.
+    if (!setupMPU(mpu)) {
+        Serial.println("[ERROR] CRITICAL FAILURE: MPU9250 not found or failed to initialize!");
+        Serial.println("[HELP] Check your wiring (SCL on PB6, SDA on PB7) and ensure the sensor is powered.");
+        while (1) { delay(100); } // Halt execution
+    }
+
+    Serial.println("[LOG] MPU9250 Online and configured!");
+
+    // Retrieve the sensor interfaces from the library
+    // This allows us to cleanly fetch each measurement separately
+    accelerometer = mpu.getAccelerometerSensor();
+    gyroscope = mpu.getGyroSensor();
+    magnetometer = mpu.getMagnetometerSensor();
 }
 
-void loop()
-{    
-    digitalWrite(PA9, !digitalRead(DEBUG_LED));
-    sleep(100);
+void loop() {
+    Serial.println("\n[LOG] === Reading Sensors ===");
+    
+    // Create struct instances to hold the event data
+    sensors_event_t accel_event, gyro_event, mag_event;
+    
+    // Ensure all pointers are valid before dereferencing
+    if (accelerometer && gyroscope && magnetometer) {
+        
+        // Populate the structs with the latest data from the MPU
+        accelerometer->getEvent(&accel_event);
+        gyroscope->getEvent(&gyro_event);
+        magnetometer->getEvent(&mag_event);
+        
+        // --- Verbose display of Accelerometer Data ---
+        Serial.print("[DATA] Accel X: "); Serial.print(accel_event.acceleration.x);
+        Serial.print(" m/s^2 \tY: "); Serial.print(accel_event.acceleration.y);
+        Serial.print(" m/s^2 \tZ: "); Serial.print(accel_event.acceleration.z);
+        Serial.println(" m/s^2");
+        
+        // --- Verbose display of Gyroscope Data ---
+        Serial.print("[DATA] Gyro  X: "); Serial.print(gyro_event.gyro.x);
+        Serial.print(" rad/s \tY: "); Serial.print(gyro_event.gyro.y);
+        Serial.print(" rad/s \tZ: "); Serial.print(gyro_event.gyro.z);
+        Serial.println(" rad/s");
+        
+        // --- Verbose display of Magnetometer Data ---
+        Serial.print("[DATA] Mag   X: "); Serial.print(mag_event.magnetic.x);
+        Serial.print(" uT \tY: "); Serial.print(mag_event.magnetic.y);
+        Serial.print(" uT \tZ: "); Serial.print(mag_event.magnetic.z);
+        Serial.println(" uT");
+        
+    } else {
+        Serial.println("[ERROR] Sensor pointers are null! Setup failed to retrieve them.");
+    }
+    
+    // Pause before the next read loop
+    delay(500);
 }
