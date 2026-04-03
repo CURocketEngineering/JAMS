@@ -36,7 +36,8 @@ void setup() {
     // Setup the MPU9250. This function will return true on successful I2C init.
     if (!setupMPU(mpu)) {
         Serial.println("[ERROR] CRITICAL FAILURE: MPU9250 not found or failed to initialize!");
-        Serial.println("[HELP] Check your wiring (SCL on PB6, SDA on PB7) and ensure the sensor is powered.");
+        // Verbose Comment: Updated help message to match physical pins D5 and D4
+        Serial.println("[HELP] Check your wiring (SCL on D5, SDA on D4) and ensure the sensor is powered.");
         while (1) { delay(100); } // Halt execution
     }
 
