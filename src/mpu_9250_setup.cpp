@@ -1,3 +1,4 @@
+#include <Arduino.h>
 #include "mpu_9250_setup.h"
 
 /**
@@ -7,32 +8,69 @@
  * @return true if initialization was successful, false otherwise.
  */
 bool setupMPU(Adafruit_MPU9250 &mpu) {
-    // 1. Assign the hardware pins for the Nucleo-L412KB
+    // Verbose comment: Assign the hardware pins for the Nucleo-L412KB
     // We map the I2C SCL and SDA to the corresponding pins defined in the header.
     Wire.setSCL(I2C_SCL);
     Wire.setSDA(I2C_SDA);
     Wire.begin();
 
-    // 2. Try to find the chip
-    // The library's begin() method returns 0 on success. 
-    // Thus, if the return value is NOT 0, the initialization failed.
-    if (mpu.begin() != 0) {
-        // [LOG] MPU initialization failed
+    Serial.println("[LOG] I2C Bus initialized. Searching for MPU9250...");
+
+    // Verbose comment: Common I2C addresses for the MPU9250 are 0x68 (AD0 Low) and 0x69 (AD0 High).
+    // We will attempt to initialize using both addresses to ensure robustness.
+    uint8_t addresses[] = {0x68, 0x69};
+    int mpu_status = -1;
+    uint8_t found_address = 0;
+
+    for (int i = 0; i < 2; i++) {
+        Serial.print("[LOG] Attempting MPU9250 init at I2C address 0x");
+        Serial.println(addresses[i], HEX);
+        
+        // The library's begin() method returns 0 on success.
+        mpu_status = mpu.begin(addresses[i]);
+        if (mpu_status == 0) {
+            found_address = addresses[i];
+            break; // Success!
+        } else {
+            // Verbose logging: Decode the specific failure code returned by the library.
+            Serial.print("[WARN] Init failed at address 0x");
+            Serial.print(addresses[i], HEX);
+            Serial.print(" with error code: ");
+            Serial.println(mpu_status);
+            
+            if (mpu_status == 1) Serial.println("      -> Code 1: Sensor not found on I2C bus at this address.");
+            if (mpu_status == 2) Serial.println("      -> Code 2: MPU9250 Device ID mismatch (possibly an MPU9255, which has ID 0x73 instead of 0x71).");
+            if (mpu_status == 3) Serial.println("      -> Code 3: AK8963 Magnetometer Device ID mismatch or not found (Bypass mode failed).");
+            if (mpu_status == 4) Serial.println("      -> Code 4: Core sensor initialization failed.");
+        }
+    }
+
+    if (mpu_status != 0) {
+        Serial.println("[ERROR] CRITICAL: MPU9250 failed to initialize on all known addresses!");
         return false; 
     }
 
+    Serial.print("[LOG] MPU9250 successfully initialized at address 0x");
+    Serial.println(found_address, HEX);
+
     // 3. Configure the sensor
     // Set Accelerometer Range (8G provides a good balance of sensitivity and scale)
+    // Verbose comment: 8G range allows measurement of moderate impacts while retaining good resolution.
     mpu.setAccelerometerRange(MPU9250_RANGE_8_G);
     
     // Set Gyroscope Range (500 Degrees per second)
+    // Verbose comment: 500 deg/s is ideal for standard motion tracking applications.
     mpu.setGyroRange(MPU9250_RANGE_500_DEG);
 
     // Set Gyroscope filter bandwidth to 20Hz for smoother readings
+    // Verbose comment: A 20Hz low-pass filter significantly reduces high-frequency vibration noise.
     mpu.setGyroFilterBandwidth(MPU9250_GYRO_BAND_20_HZ);
 
     // Set Accelerometer filter bandwidth to 20Hz for smoother readings
+    // Verbose comment: Filtering accelerometer data ensures more stable gravity and linear acceleration vectors.
     mpu.setAccelFilterBandwidth(MPU9250_ACCEL_BAND_20_HZ);
+
+    Serial.println("[LOG] MPU9250 Ranges and Bandwidth Filters configured successfully.");
 
     return true; // Return true indicating successful setup
 }
