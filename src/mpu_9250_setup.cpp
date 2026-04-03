@@ -15,6 +15,28 @@ bool setupMPU(Adafruit_MPU9250 &mpu) {
     Wire.begin();
 
     Serial.println("[LOG] I2C Bus initialized. Searching for MPU9250...");
+    
+    // Verbose comment: Run a quick I2C scanner to diagnose hardware issues.
+    Serial.println("[LOG] --- Starting I2C Bus Scan ---");
+    int devices_found = 0;
+    for (byte address = 1; address < 127; ++address) {
+        Wire.beginTransmission(address);
+        byte error = Wire.endTransmission();
+        if (error == 0) {
+            Serial.print("[LOG] I2C device found at address 0x");
+            if (address < 16) Serial.print("0");
+            Serial.println(address, HEX);
+            devices_found++;
+        } else if (error == 4) {
+            Serial.print("[WARN] Unknown error at address 0x");
+            if (address < 16) Serial.print("0");
+            Serial.println(address, HEX);
+        }
+    }
+    if (devices_found == 0) {
+        Serial.println("[ERROR] No I2C devices found! Check wiring (D4=SDA, D5=SCL), power, and pull-up resistors.");
+    }
+    Serial.println("[LOG] --- I2C Bus Scan Complete ---");
 
     // Verbose comment: Common I2C addresses for the MPU9250 are 0x68 (AD0 Low) and 0x69 (AD0 High).
     // We will attempt to initialize using both addresses to ensure robustness.
