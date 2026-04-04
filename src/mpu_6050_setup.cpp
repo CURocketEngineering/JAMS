@@ -66,13 +66,14 @@ bool setupMPU(Adafruit_MPU6050 &mpu) {
             Serial.print("[LOG] WHO_AM_I register returned: 0x");
             Serial.println(who_am_i, HEX);
             
-            if (who_am_i != 0x68) {
+            if (who_am_i != 0x68 && who_am_i != 0x70 && who_am_i != 0x71 && who_am_i != 0x73) {
                 Serial.println("[WARN] *** DEVICE ID MISMATCH ***");
-                Serial.println("[WARN] WHO_AM_I is NOT 0x68! The Adafruit MPU6050 library explicitly expects 0x68.");
-                Serial.println("[WARN] Other IDs: MPU6500=0x70, MPU9250=0x71, MPU9255=0x73.");
-                Serial.println("[HELP] If this is not 0x68, the library's begin() method will deliberately fail.");
+                Serial.println("[WARN] WHO_AM_I is NOT recognized! The Adafruit MPU6050 library expects 0x68 (MPU6050), 0x70 (MPU6500), 0x71 (MPU9250), or 0x73 (MPU9255).");
+                Serial.println("[HELP] If this is an unknown ID, the library's begin() method will deliberately fail.");
             } else {
-                Serial.println("[LOG] Chip identity confirmed as MPU6050 (0x68).");
+                Serial.print("[LOG] Chip identity confirmed. (Supported ID: 0x");
+                Serial.print(who_am_i, HEX);
+                Serial.println(")");
             }
         }
     } else {

@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <unity.h>
 #include "mpu_6050_setup.h"
+#include "../../src/mpu_6050_setup.cpp"
 
 // Verbose logging of test setup
 // This test suite ensures the MPU6050 setup works as expected
