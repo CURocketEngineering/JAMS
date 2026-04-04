@@ -7,12 +7,41 @@
  * @return true if initialization was successful, false otherwise.
  */
 bool setupBMP(Adafruit_BMP3XX &bmp) {
-    // Verbose comment: We attempt to initialize the BMP390 using the predefined I2C address 0x77.
-    // The library expects an address and a Wire instance.
-    Serial.println("[LOG] Attempting to initialize BMP390 on I2C address 0x77...");
+    Serial.println("[LOG] Searching for BMP390 I2C addresses...");
     
-    if (!bmp.begin_I2C(BMP390_I2CADDR, &Wire)) {
-        Serial.println("[ERROR] Could not find a valid BMP390 sensor at 0x77, check wiring!");
+    // Verbose comment: The BMP390 typically resides at 0x77 (SDO high) or 0x76 (SDO low).
+    // We will scan the I2C bus to find the exact address it's communicating on.
+    uint8_t found_address = 0;
+    
+    // First, let's explicitly check the two common addresses.
+    uint8_t addresses_to_check[] = {BMP390_I2CADDR_DEFAULT, BMP390_I2CADDR_ALT};
+    for (int i = 0; i < 2; i++) {
+        Wire.beginTransmission(addresses_to_check[i]);
+        if (Wire.endTransmission() == 0) {
+            found_address = addresses_to_check[i];
+            Serial.print("[LOG] Found I2C device responding at 0x");
+            Serial.println(found_address, HEX);
+            break;
+        }
+    }
+
+    if (found_address == 0) {
+        Serial.println("[ERROR] Could not find any device at BMP390 addresses (0x77 or 0x76)!");
+        Serial.println("[HELP] Check your wiring. Ensure the blue wire (SDA) is on D4 and yellow (SCL) is on D5.");
+        Serial.println("[HELP] Ensure the board is receiving power (red=VCC, black=GND).");
+        return false;
+    }
+
+    // Verbose comment: We attempt to initialize the BMP390 using the discovered I2C address.
+    // The library explicitly requires the correct chip ID (0x50 for BMP390) and the Wire instance.
+    Serial.print("[LOG] Attempting to initialize BMP390 on I2C address 0x");
+    Serial.println(found_address, HEX);
+    
+    if (!bmp.begin_I2C(found_address, &Wire)) {
+        Serial.print("[ERROR] Sensor found at 0x");
+        Serial.print(found_address, HEX);
+        Serial.println(", but initialization failed! (Possible Chip ID mismatch)");
+        Serial.println("[HELP] The Adafruit_BMP3XX library expects a CHIP_ID of 0x50 (BMP390 or BMP388).");
         return false;
     }
 

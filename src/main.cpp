@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include "mpu_6050_setup.h"
 #include "bmp390_setup.h"
+#include <SPI.h>
+#include <SD.h>
 
 /**
  * @file main.cpp

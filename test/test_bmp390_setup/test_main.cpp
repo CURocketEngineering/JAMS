@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <unity.h>
 #include "bmp390_setup.h"
+#include "../../src/bmp390_setup.cpp"
 
 // Verbose logging of test setup
 // This test suite ensures the BMP390 setup works as expected
