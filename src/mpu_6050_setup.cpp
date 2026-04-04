@@ -13,11 +13,13 @@ bool setupMPU(Adafruit_MPU6050 &mpu) {
     Wire.setSDA(I2C_SDA);
     Wire.begin();
 
-    Serial.println("[LOG] I2C Bus initialized. Searching for MPU6050...");
+    Serial.println("[LOG] I2C Bus initialized. Searching for I2C devices...");
     
     // Verbose comment: Run a quick I2C scanner to diagnose hardware issues.
     Serial.println("[LOG] --- Starting I2C Bus Scan ---");
     int devices_found = 0;
+    uint8_t found_address = 0;
+    
     for (byte address = 1; address < 127; ++address) {
         Wire.beginTransmission(address);
         byte error = Wire.endTransmission();
@@ -26,24 +28,84 @@ bool setupMPU(Adafruit_MPU6050 &mpu) {
             if (address < 16) Serial.print("0");
             Serial.println(address, HEX);
             devices_found++;
+            
+            // Check if it's one of the common MPU6050 addresses
+            if (address == 0x68 || address == 0x69) {
+                found_address = address;
+            }
         } else if (error == 4) {
             Serial.print("[WARN] Unknown error at address 0x");
             if (address < 16) Serial.print("0");
             Serial.println(address, HEX);
         }
     }
-    if (devices_found == 0) {
-        Serial.println("[ERROR] No I2C devices found! Check wiring (D4=SDA, D5=SCL), power, and pull-up resistors.");
-    }
     Serial.println("[LOG] --- I2C Bus Scan Complete ---");
 
-    // Verbose comment: Default I2C address for the MPU6050 is 0x68 (AD0 Low).
-    if (!mpu.begin()) {
-        Serial.println("[ERROR] CRITICAL: MPU6050 failed to initialize! Check connections.");
+    if (devices_found == 0) {
+        Serial.println("[ERROR] No I2C devices found! Check wiring (D4=SDA, D5=SCL), power, and pull-up resistors.");
         return false;
     }
 
-    Serial.println("[LOG] MPU6050 successfully initialized.");
+    if (found_address == 0) {
+        Serial.println("[ERROR] I2C devices were found, but none at typical MPU6050 addresses (0x68 or 0x69).");
+        Serial.println("[HELP] Ensure the MPU6050's AD0 pin is wired correctly (GND = 0x68, VCC = 0x69).");
+        return false;
+    }
+
+    // Verbose comment: Read the WHO_AM_I register (0x75) manually to verify chip identity.
+    // The MPU6050 datasheet states the default value should be 0x68.
+    Serial.print("[LOG] Manually reading WHO_AM_I register (0x75) at 0x");
+    Serial.println(found_address, HEX);
+    
+    Wire.beginTransmission(found_address);
+    Wire.write(0x75); // WHO_AM_I register
+    if (Wire.endTransmission(false) == 0) {
+        Wire.requestFrom((uint8_t)found_address, (uint8_t)1);
+        if (Wire.available()) {
+            uint8_t who_am_i = Wire.read();
+            Serial.print("[LOG] WHO_AM_I register returned: 0x");
+            Serial.println(who_am_i, HEX);
+            
+            if (who_am_i != 0x68) {
+                Serial.println("[WARN] *** DEVICE ID MISMATCH ***");
+                Serial.println("[WARN] WHO_AM_I is NOT 0x68! The Adafruit MPU6050 library explicitly expects 0x68.");
+                Serial.println("[WARN] Other IDs: MPU6500=0x70, MPU9250=0x71, MPU9255=0x73.");
+                Serial.println("[HELP] If this is not 0x68, the library's begin() method will deliberately fail.");
+            } else {
+                Serial.println("[LOG] Chip identity confirmed as MPU6050 (0x68).");
+            }
+        }
+    } else {
+        Serial.println("[ERROR] Failed to communicate while reading WHO_AM_I register.");
+    }
+
+    // Verbose comment: Manually reset and wake up the sensor before handing it to the library.
+    // According to the MPU6050 datasheet, writing 0x80 to PWR_MGMT_1 (0x6B) resets the device,
+    // and writing 0x00 wakes it up (clears the SLEEP bit).
+    Serial.println("[LOG] Issuing manual hardware reset and wake-up sequence...");
+    Wire.beginTransmission(found_address);
+    Wire.write(0x6B); // PWR_MGMT_1
+    Wire.write(0x80); // Bit 7: DEVICE_RESET
+    Wire.endTransmission();
+    delay(100); // Allow time for reset to complete
+
+    Wire.beginTransmission(found_address);
+    Wire.write(0x6B); // PWR_MGMT_1
+    Wire.write(0x00); // Clear SLEEP bit (0), set clock to internal 8MHz
+    Wire.endTransmission();
+    delay(100); // Allow oscillator to stabilize
+
+    Serial.print("[LOG] Attempting Adafruit library initialization at I2C address 0x");
+    Serial.println(found_address, HEX);
+
+    // Call begin with the exact discovered address and the Wire object we initialized
+    if (!mpu.begin(found_address, &Wire)) {
+        Serial.println("[ERROR] CRITICAL: Adafruit_MPU6050::begin() failed.");
+        Serial.println("[HELP] This typically means the WHO_AM_I register does not match 0x68.");
+        return false;
+    }
+
+    Serial.println("[LOG] MPU6050 successfully initialized by Adafruit library.");
 
     // Configure the sensor
     // Set Accelerometer Range (8G provides a good balance of sensitivity and scale)
