@@ -1,11 +1,11 @@
 #include <Arduino.h>
 #include <unity.h>
-#include "mpu_9250_setup.h"
+#include "mpu_6050_setup.h"
 
 // Verbose logging of test setup
-// This test suite ensures the MPU9250 setup works as expected
+// This test suite ensures the MPU6050 setup works as expected
 
-Adafruit_MPU9250 test_mpu;
+Adafruit_MPU6050 test_mpu;
 
 void setUp(void) {
     // set stuff up here
@@ -19,7 +19,7 @@ void tearDown(void) {
 
 void test_mpu_initialization(void) {
     // Attempt to initialize the MPU
-    Serial.println("[LOG] Testing MPU9250 initialization...");
+    Serial.println("[LOG] Testing MPU6050 initialization...");
     bool result = setupMPU(test_mpu);
     
     // Depending on the presence of the hardware, this might be true or false.
