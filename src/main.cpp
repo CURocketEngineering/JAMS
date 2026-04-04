@@ -1,12 +1,13 @@
 #include <Arduino.h>
 #include "mpu_9250_setup.h"
+#include "bmp390_setup.h"
 
 /**
  * @file main.cpp
- * @brief Main execution file for MPU9250 sensor readout.
+ * @brief Main execution file for MPU9250 and BMP390 sensor readout.
  * 
  * Provides verbose logging and continuous readout of the 
- * Accelerometer, Gyroscope, and Magnetometer axes.
+ * Accelerometer, Gyroscope, Magnetometer axes, and Barometric/Temperature data.
  * 
  * Usage:
  * To build and flash this program onto the Nucleo-L412KB board, run:
@@ -20,6 +21,7 @@
  */
 
 Adafruit_MPU9250 mpu;
+Adafruit_BMP3XX bmp;
 
 // Declare pointers for specific sensor event interfaces
 Adafruit_Sensor *accelerometer = nullptr;
@@ -48,6 +50,17 @@ void setup() {
     accelerometer = mpu.getAccelerometerSensor();
     gyroscope = mpu.getGyroSensor();
     magnetometer = mpu.getMagnetometerSensor();
+
+    // Setup the BMP390. This function will return true on successful I2C init.
+    // Verbose Comment: The BMP390 initialization provides altitude and temperature data.
+    if (!setupBMP(bmp)) {
+        Serial.println("[ERROR] CRITICAL FAILURE: BMP390 not found or failed to initialize!");
+        // Verbose Comment: Ensure the BMP390 is properly wired to the same I2C bus.
+        Serial.println("[HELP] Check your wiring and ensure the BMP390 is powered.");
+        while (1) { delay(100); } // Halt execution
+    }
+
+    Serial.println("[LOG] BMP390 Online and configured!");
 }
 
 void loop() {
@@ -86,6 +99,20 @@ void loop() {
         Serial.println("[ERROR] Sensor pointers are null! Setup failed to retrieve them.");
     }
     
+    // Perform a reading on the BMP390 sensor
+    // Verbose comment: We fetch the latest temperature and pressure readings
+    if (!bmp.performReading()) {
+        Serial.println("[ERROR] Failed to perform reading on BMP390!");
+    } else {
+        // --- Verbose display of BMP390 Data ---
+        Serial.print("[DATA] BMP390 Temp: "); Serial.print(bmp.temperature);
+        Serial.println(" *C");
+        Serial.print("[DATA] BMP390 Pres: "); Serial.print(bmp.pressure / 100.0);
+        Serial.println(" hPa");
+        Serial.print("[DATA] BMP390 Alt:  "); Serial.print(bmp.readAltitude(1013.25));
+        Serial.println(" m");
+    }
+
     // Pause before the next read loop
     delay(500);
 }

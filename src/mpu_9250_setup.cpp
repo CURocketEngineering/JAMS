@@ -75,6 +75,11 @@ bool setupMPU(Adafruit_MPU9250 &mpu) {
     Serial.print("[LOG] MPU9250 successfully initialized at address 0x");
     Serial.println(found_address, HEX);
 
+    // Reset the MPU9250 to its default values
+    // Verbose comment: Resetting the sensor ensures we start with a clean slate, removing any residual configurations before continuing.
+    mpu.reset();
+    Serial.println("[LOG] MPU9250 successfully reset to default values.");
+
     // 3. Configure the sensor
     // Set Accelerometer Range (8G provides a good balance of sensitivity and scale)
     // Verbose comment: 8G range allows measurement of moderate impacts while retaining good resolution.
