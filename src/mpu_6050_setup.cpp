@@ -48,7 +48,10 @@ bool setupMPU(Adafruit_MPU6050 &mpu) {
 
     if (found_address == 0) {
         Serial.println("[ERROR] I2C devices were found, but none at typical MPU6050 addresses (0x68 or 0x69).");
-        Serial.println("[HELP] Ensure the MPU6050's AD0 pin is wired correctly (GND = 0x68, VCC = 0x69).");
+        Serial.println("[HELP] Because the BMP390 was found (0x77), your I2C bus works! The issue is isolated to the MPU6500 hardware.");
+        Serial.println("[HELP] 1. Check Power: Ensure the MPU6500 VCC and GND are securely connected.");
+        Serial.println("[HELP] 2. I2C Mode: If your MPU6500 breakout has a CS (Chip Select) or NCS pin, it MUST be tied to VCC (3.3V) to force I2C mode. If left floating, it may default to SPI and ignore the I2C bus.");
+        Serial.println("[HELP] 3. Address Pin: Ensure the AD0 pin is wired securely to GND (0x68) or VCC (0x69). If left floating, its address will rapidly change or be undefined.");
         return false;
     }
 
